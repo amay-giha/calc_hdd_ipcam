@@ -156,10 +156,10 @@
       state.groups.forEach((g, idx) => {
         const box = document.createElement('div');
         box.className = 'group';
-        box.innerHTML = 
+        box.innerHTML = `
           <div class="group-top">
             <strong>${g.name}</strong>
-            ${state.groups.length > 1 ? <button class="danger" data-del="${idx}">Удалить</button> : ''}
+            ${state.groups.length > 1 ? `<button class="danger" data-del="${idx}">Удалить</button>` : ''}
           </div>
           <div class="grid3">
             <label>Камер, шт.<input type="number" min="1" max="512" value="${g.cams}" data-k="cams" data-i="${idx}" inputmode="numeric"></label>
@@ -167,9 +167,9 @@
             <label>Запись, % времени<input type="number" min="1" max="100" value="${g.activity}" data-k="activity" data-i="${idx}" inputmode="numeric"></label>
           </div>
           <div class="presets">
-            ${bitratePresets.map(p => <button class="chip ${Number(g.bitrate) === p ? 'active' : ''}" data-p="${p}" data-i="${idx}">${p} Мбит/с</button>).join('')}
+            ${bitratePresets.map(p => `<button class="chip ${Number(g.bitrate) === p ? 'active' : ''}" data-p="${p}" data-i="${idx}">${p} Мбит/с</button>`).join('')}
           </div>
-        ;
+        `;
         groupsEl.appendChild(box);
       });
       calc();
@@ -199,17 +199,18 @@
       const totalUnits = totalGBWithOverhead / factor;
       const drivesNeeded = Math.max(1, Math.ceil(totalUnits / driveSize));
 
-      document.getElementById('totalOut').textContent = ${totalUnits.toFixed(2)} ${unitLabel};
-      document.getElementById('bitrateOut').textContent = ${totalMbps.toFixed(1)} Мбит/с;
-      document.getElementById('dailyOut').textContent = ${(dailyGB / 1000).toFixed(2)} ТБ/сут;
-      document.getElementById('drivesOut').textContent = ${drivesNeeded} шт. × ${driveSize} ${unitLabel};
+      document.getElementById('totalOut').textContent = `${totalUnits.toFixed(2)} ${unitLabel}`;
+      document.getElementById('bitrateOut').textContent = `${totalMbps.toFixed(1)} Мбит/с`;
+      document.getElementById('dailyOut').textContent = `${(dailyGB / 1000).toFixed(2)} ТБ/сут`;
+      document.getElementById('drivesOut').textContent = `${drivesNeeded} шт. × ${driveSize} ${unitLabel}`;
     }
 
     document.getElementById('addGroup').addEventListener('click', () => {
-      state.groups.push({ name: Группа ${state.groups.length + 1}, cams: 4, bitrate: 6, activity: 100 });
+      state.groups.push({ name: `Группа ${state.groups.length + 1}`, cams: 4, bitrate: 6, activity: 100 });
       renderGroups();
     });
-groupsEl.addEventListener('input', (e) => {
+
+    groupsEl.addEventListener('input', (e) => {
       const i = e.target.dataset.i;
       const k = e.target.dataset.k;
       if (i !== undefined && k) {
@@ -224,7 +225,7 @@ groupsEl.addEventListener('input', (e) => {
         renderGroups();
       } else if (e.target.dataset.p !== undefined) {
         const i = Number(e.target.dataset.i);
-        state.groups[i].bitrate = Number(e.target.dataset.p);
+        state.groups[i].bitrate = Number(e.target.p);
         renderGroups();
       }
     });
@@ -245,10 +246,10 @@ groupsEl.addEventListener('input', (e) => {
 
     document.getElementById('copyBtn').addEventListener('click', async () => {
       const text = [
-        Объём: ${document.getElementById('totalOut').textContent},
-        Поток: ${document.getElementById('bitrateOut').textContent},
-        Сутки: ${document.getElementById('dailyOut').textContent},
-        Диски: ${document.getElementById('drivesOut').textContent}
+        `Объём: ${document.getElementById('totalOut').textContent}`,
+        `Поток: ${document.getElementById('bitrateOut').textContent}`,
+        `Сутки: ${document.getElementById('dailyOut').textContent}`,
+        `Диски: ${document.getElementById('drivesOut').textContent}`
       ].join(' | ');
       try { await navigator.clipboard.writeText(text); } catch (_) {}
       const btn = document.getElementById('copyBtn');
