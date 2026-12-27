@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>HDD IP cam Калькулятор</title>
+  <title>Калькулятор HDD</title>
   <style>
     :root {
       --bg: #0f131a;
@@ -92,20 +92,20 @@
       </div>
 
       <div id="groups"></div>
-      <button id="addGroup">+ Добавить группу камер</button>
+      <button type="button" id="addGroup">+ Добавить группу камер</button>
 
       <div class="grid3">
         <label>
           Дней хранения
-          <input id="days" type="number" min="1" max="3650" value="30" inputmode="numeric" />
+          <input id="days" type="text" value="30" inputmode="numeric" />
         </label>
         <label>
           Запас (FS / пики), %
-          <input id="overhead" type="number" min="0" max="100" value="15" inputmode="decimal" />
+          <input id="overhead" type="text" value="15" inputmode="decimal" />
         </label>
         <label>
           Размер 1 диска, ТБ
-          <input id="driveSize" type="number" min="1" max="100" step="0.5" value="10" inputmode="decimal" />
+          <input id="driveSize" type="text" value="10" inputmode="decimal" />
         </label>
       </div>
 
@@ -120,10 +120,10 @@
         <label>
           Быстрый выбор срока
           <div class="presets">
-            <button class="chip" data-days="7">7 дн</button>
-            <button class="chip active" data-days="30">30 дн</button>
-            <button class="chip" data-days="60">60 дн</button>
-            <button class="chip" data-days="90">90 дн</button>
+            <button type="button" class="chip" data-days="7">7 дн</button>
+            <button type="button" class="chip active" data-days="30">30 дн</button>
+            <button type="button" class="chip" data-days="60">60 дн</button>
+            <button type="button" class="chip" data-days="90">90 дн</button>
           </div>
         </label>
       </div>
@@ -136,38 +136,91 @@
         <div><span>Суммарный поток</span><strong id="bitrateOut">—</strong></div>
         <div><span>Дисков (с учётом шага)</span><strong id="drivesOut">—</strong></div>
         <div><span>Суточный объём (без запаса)</span><strong id="dailyOut">—</strong></div>
-        <div><span>Копировать сводку</span><button class="primary" id="copyBtn">Скопировать расчёт</button></div>
+        <div><span>Копировать сводку</span><button type="button" class="primary" id="copyBtn">Скопировать расчёт</button></div>
       </div>
     </div>
   </div>
 
   <script>
     const groupsEl = document.getElementById('groups');
-    const state = {
-      groups: [
-        { name: 'Группа 1', cams: 8, bitrate: 4, activity: 100 }
-      ]
+    const STORAGE_KEY = 'hdd_calc_state_v1';
+    const bitratePresets = [2, 4, 6, 8, 12];
+
+    const defaultState = {
+      groups: [{ name: 'Группа 1', cams: 8, bitrate: 4, activity: 100 }],
+      days: 30,
+      overhead: 15,
+      driveSize: 10,
+      unit: 'dec'
     };
 
-    const bitratePresets = [2, 4, 6, 8, 12];
+    function parseNum(val, fallback) {
+      if (val === undefined || val === null) return fallback;
+      const cleaned = String(val).replace(',', '.').trim();
+      if (cleaned === '' || cleaned === '.') return fallback;
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.groups) || parsed.groups.length === 0) {
+          return structuredClone(defaultState);
+        }
+        return {
+          groups: parsed.groups.map((g, idx) => ({
+            name: g && g.name ? String(g.name) : `Группа ${idx + 1}`,
+            cams: Math.max(0, parseNum(g && g.cams, 8)),
+            bitrate: Math.max(0, parseNum(g && g.bitrate, 4)),
+            activity: Math.min(100, Math.max(0, parseNum(g && g.activity, 100)))
+          })),
+          days: Math.max(1, parseNum(parsed.days, 30)),
+          overhead: Math.max(0, parseNum(parsed.overhead, 15)),
+          driveSize: Math.max(0.5, parseNum(parsed.driveSize, 10)),
+          unit: parsed.unit === 'bin' ? 'bin' : 'dec'
+        };
+      } catch (_) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function syncGlobalInputs() {
+      document.getElementById('days').value = String(state.days);
+      document.getElementById('overhead').value = String(state.overhead);
+      document.getElementById('driveSize').value = String(state.driveSize);
+      document.getElementById('unit').value = state.unit;
+      document.querySelectorAll('[data-days]').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.days) === Number(state.days));
+      });
+    }
 
     function renderGroups() {
       groupsEl.innerHTML = '';
       state.groups.forEach((g, idx) => {
         const box = document.createElement('div');
         box.className = 'group';
+        const currentBr = Number.isFinite(Number(g.bitrate)) ? Number(g.bitrate) : 0;
         box.innerHTML = `
           <div class="group-top">
             <strong>${g.name}</strong>
-            ${state.groups.length > 1 ? `<button class="danger" data-del="${idx}">Удалить</button>` : ''}
+            ${state.groups.length > 1 ? `<button type="button" class="danger" data-del="${idx}">Удалить</button>` : ''}
           </div>
           <div class="grid3">
-            <label>Камер, шт.<input type="number" min="1" max="512" value="${g.cams}" data-k="cams" data-i="${idx}" inputmode="numeric"></label>
-            <label>Битрейт, Мбит/с<input type="number" min="0.1" max="200" step="0.5" value="${g.bitrate}" data-k="bitrate" data-i="${idx}" inputmode="decimal"></label>
-            <label>Запись, % времени<input type="number" min="1" max="100" value="${g.activity}" data-k="activity" data-i="${idx}" inputmode="numeric"></label>
+            <label>Камер, шт.<input type="text" value="${g.cams}" data-k="cams" data-i="${idx}" inputmode="numeric"></label>
+            <label>Битрейт, Мбит/с<input type="text" value="${currentBr}" data-k="bitrate" data-i="${idx}" inputmode="decimal"></label>
+            <label>Запись, % времени<input type="text" value="${g.activity}" data-k="activity" data-i="${idx}" inputmode="numeric"></label>
           </div>
           <div class="presets">
-            ${bitratePresets.map(p => `<button class="chip ${Number(g.bitrate) === p ? 'active' : ''}" data-p="${p}" data-i="${idx}">${p} Мбит/с</button>`).join('')}
+            ${bitratePresets.map(p => `<button type="button" class="chip ${currentBr === p ? 'active' : ''}" data-p="${p}" data-i="${idx}">${p} Мбит/с</button>`).join('')}
           </div>
         `;
         groupsEl.appendChild(box);
@@ -176,18 +229,18 @@
     }
 
     function calc() {
-      const days = Math.max(1, Number(document.getElementById('days').value) || 1);
-      const overhead = Math.max(0, Number(document.getElementById('overhead').value) || 0);
-      const driveSize = Math.max(0.5, Number(document.getElementById('driveSize').value) || 10);
-      const unit = document.getElementById('unit').value;
+      const days = Math.max(1, parseNum(document.getElementById('days').value, state.days));
+      const overhead = Math.max(0, parseNum(document.getElementById('overhead').value, state.overhead));
+      const driveSize = Math.max(0.5, parseNum(document.getElementById('driveSize').value, state.driveSize));
+      const unit = document.getElementById('unit').value === 'bin' ? 'bin' : 'dec';
 
       let totalMbps = 0;
       let dailyGB = 0;
 
       for (const g of state.groups) {
-        const cams = Math.max(0, Number(g.cams) || 0);
-        const br = Math.max(0, Number(g.bitrate) || 0);
-        const act = Math.min(100, Math.max(0, Number(g.activity) || 0)) / 100;
+        const cams = Math.max(0, parseNum(g.cams, 0));
+        const br = Math.max(0, parseNum(g.bitrate, 0));
+        const act = Math.min(100, Math.max(0, parseNum(g.activity, 0))) / 100;
         totalMbps += cams * br * act;
         dailyGB += cams * br * act * 10.8;
       }
@@ -207,41 +260,88 @@
 
     document.getElementById('addGroup').addEventListener('click', () => {
       state.groups.push({ name: `Группа ${state.groups.length + 1}`, cams: 4, bitrate: 6, activity: 100 });
+      saveState();
       renderGroups();
     });
 
     groupsEl.addEventListener('input', (e) => {
-      const i = e.target.dataset.i;
-      const k = e.target.dataset.k;
-      if (i !== undefined && k) {
-        state.groups[Number(i)][k] = Number(e.target.value);
+      const input = e.target.closest('input[data-i][data-k]');
+      if (!input) return;
+      const i = Number(input.dataset.i);
+      const k = input.dataset.k;
+      if (!state.groups[i]) return;
+      const raw = input.value.replace(',', '.').trim();
+      if (raw === '' || raw === '.') return;
+      const num = Number(raw);
+      if (Number.isFinite(num)) {
+        state.groups[i][k] = k === 'activity' ? Math.min(100, Math.max(0, num)) : Math.max(0, num);
+        saveState();
         calc();
       }
     });
 
+    groupsEl.addEventListener('blur', (e) => {
+      const input = e.target.closest('input[data-i][data-k]');
+      if (!input) return;
+      const i = Number(input.dataset.i);
+      const k = input.dataset.k;
+      if (!state.groups[i]) return;
+      const fallback = k === 'cams' ? 0 : (k === 'activity' ? 100 : 0);
+      const num = parseNum(input.value, fallback);
+      state.groups[i][k] = k === 'activity' ? Math.min(100, Math.max(0, num)) : Math.max(0, num);
+      input.value = String(state.groups[i][k]);
+      saveState();
+      calc();
+    }, true);
+
     groupsEl.addEventListener('click', (e) => {
-      if (e.target.dataset.del !== undefined) {
-        state.groups.splice(Number(e.target.dataset.del), 1);
-        renderGroups();
-      } else if (e.target.dataset.p !== undefined) {
-        const i = Number(e.target.dataset.i);
-        state.groups[i].bitrate = Number(e.target.p);
-        renderGroups();
+      const delBtn = e.target.closest('button[data-del]');
+      if (delBtn) {
+        const idx = Number(delBtn.dataset.del);
+        if (state.groups.length > 1 && state.groups[idx]) {
+          state.groups.splice(idx, 1);
+          saveState();
+          renderGroups();
+        }
+        return;
+      }
+      const presetBtn = e.target.closest('button[data-p]');
+      if (presetBtn) {
+        e.preventDefault();
+        const idx = Number(presetBtn.dataset.i);
+        const val = Number(presetBtn.dataset.p);
+        if (state.groups[idx] && Number.isFinite(val)) {
+          state.groups[idx].bitrate = val;
+          saveState();
+          renderGroups();
+        }
       }
     });
 
     document.querySelectorAll('[data-days]').forEach(btn => {
       btn.addEventListener('click', () => {
+        const d = Math.max(1, Number(btn.dataset.days) || 30);
+        state.days = d;
+        document.getElementById('days').value = String(d);
         document.querySelectorAll('[data-days]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        document.getElementById('days').value = btn.dataset.days;
+        saveState();
         calc();
       });
     });
 
     ['days', 'overhead', 'driveSize', 'unit'].forEach(id => {
-      document.getElementById(id).addEventListener('input', calc);
-      document.getElementById(id).addEventListener('change', calc);
+      const el = document.getElementById(id);
+      const handler = () => {
+        if (id === 'days') state.days = Math.max(1, parseNum(el.value, state.days));
+        if (id === 'overhead') state.overhead = Math.max(0, parseNum(el.value, state.overhead));
+        if (id === 'driveSize') state.driveSize = Math.max(0.5, parseNum(el.value, state.driveSize));
+        if (id === 'unit') state.unit = el.value === 'bin' ? 'bin' : 'dec';
+        saveState();
+        calc();
+      };
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
     });
 
     document.getElementById('copyBtn').addEventListener('click', async () => {
@@ -257,6 +357,7 @@
       setTimeout(() => (btn.textContent = 'Скопировать расчёт'), 1200);
     });
 
+    syncGlobalInputs();
     renderGroups();
   </script>
 </body>
