@@ -31,8 +31,36 @@
       display: grid;
       gap: 12px;
     }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
     h1 { margin: 0; font-size: 20px; }
-    .sub { color: var(--muted); font-size: 13px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .info-btn {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #101620;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      font-style: italic;
+      font-family: Georgia, serif;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .info-btn:active {
+      border-color: var(--accent);
+      background: rgba(59,130,246,.2);
+    }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -80,15 +108,94 @@
     .kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px; }
     .kpi div { background: #0d1117; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
     .kpi span { display: block; color: var(--muted); font-size: 12px; }
+
+    /* Модальное окно справки */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 86vh;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-header h2 { margin: 0; font-size: 17px; }
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 8px;
+      background: #101620;
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: grid;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .help-item {
+      background: #121722;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .help-item strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 3px;
+      font-size: 14px;
+    }
+    .help-item span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+    }
+    .modal-footer button { width: 100%; }
+
     @media (max-width: 520px) { .grid2, .grid3, .kpi { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <div>
-        <h1>Калькулятор HDD для видеонаблюдения</h1>
-        <div class="sub">Расчёт объёма архива по битрейту, числу камер и сроку хранения</div>
+      <div class="header-row">
+        <div>
+          <h1>Калькулятор HDD для видеонаблюдения</h1>
+          <div class="sub">Расчёт объёма архива по битрейту, числу камер и сроку хранения</div>
+        </div>
+        <button type="button" class="info-btn" id="openInfoBtn" aria-label="Справка по калькулятору" title="Инструкция">i</button>
       </div>
 
       <div id="groups"></div>
@@ -141,8 +248,60 @@
     </div>
   </div>
 
+  <!-- Окно инструкции -->
+  <div class="modal-backdrop" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="infoTitle">Инструкция по калькулятору</h2>
+        <button type="button" class="close-btn" id="closeInfoBtn" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-item">
+          <strong>Группы камер и «+ Добавить группу камер»</strong>
+          <span>Позволяют считать разные камеры отдельно (например, уличные 4K и внутренние 2 Мп). Кнопка «Удалить» убирает группу, если их больше одной.</span>
+        </div>
+        <div class="help-item">
+          <strong>Камер, шт.</strong>
+          <span>Количество камер с одинаковым битрейтом и режимом записи в выбранной группе.</span>
+        </div>
+        <div class="help-item">
+          <strong>Битрейт, Мбит/с и кнопки 2–12 Мбит/с</strong>
+          <span>Поток одной камеры. Можно ввести вручную (включая дробные значения через точку или запятую, например 4.7) либо нажать кнопку быстрого выбора ниже.</span>
+        </div>
+        <div class="help-item">
+          <strong>Запись, % времени</strong>
+          <span>Какую долю суток камера реально пишет архив: 100% — постоянно (24/7), 30–60% — по движению или расписанию. Для запаса по сети и NVR пиковый поток всё равно считают на 100%.</span>
+        </div>
+        <div class="help-item">
+          <strong>Дней хранения и 7 / 30 / 60 / 90 дн</strong>
+          <span>Требуемая глубина архива в сутках. Кнопки справа быстро подставляют популярные сроки.</span>
+        </div>
+        <div class="help-item">
+          <strong>Запас (FS / пики), %</strong>
+          <span>Резерв сверху под файловую систему, служебные индексы и скачки битрейта при дожде, снеге или активном движении. Обычно закладывают 10–20%.</span>
+        </div>
+        <div class="help-item">
+          <strong>Размер 1 диска, ТБ</strong>
+          <span>Не меняет требуемый объём архива, а используется для округления вверх до целого числа жёстких дисков (шт. × ТБ).</span>
+        </div>
+        <div class="help-item">
+          <strong>Единицы измерения (ТБ / ТиБ)</strong>
+          <span>ТБ (1000 ГБ) — объём, указанный на коробке диска. ТиБ (1024 ГиБ) — ближе к тому, что реально показывает ОС и видеорегистратор.</span>
+        </div>
+        <div class="help-item">
+          <strong>Итог и «Скопировать расчёт»</strong>
+          <span>Показывает итоговый объём с запасом, суммарный поток, суточный расход (без запаса) и число дисков. Кнопка копирует сводку одной строкой для сметы или мессенджера.</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="primary" id="okInfoBtn">Понятно</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const groupsEl = document.getElementById('groups');
+    const infoModal = document.getElementById('infoModal');
     const STORAGE_KEY = 'hdd_calc_state_v1';
     const bitratePresets = [2, 4, 6, 8, 12];
 
@@ -355,6 +514,17 @@
       const btn = document.getElementById('copyBtn');
       btn.textContent = 'Скопировано';
       setTimeout(() => (btn.textContent = 'Скопировать расчёт'), 1200);
+    });
+
+    // Логика окна инструкции
+    function openInfo() { infoModal.classList.add('open'); }
+    function closeInfo() { infoModal.classList.remove('open'); }
+
+    document.getElementById('openInfoBtn').addEventListener('click', openInfo);
+    document.getElementById('closeInfoBtn').addEventListener('click', closeInfo);
+    document.getElementById('okInfoBtn').addEventListener('click', closeInfo);
+    infoModal.addEventListener('click', (e) => {
+      if (e.target === infoModal) closeInfo();
     });
 
     syncGlobalInputs();
