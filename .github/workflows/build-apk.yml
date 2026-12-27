@@ -31,11 +31,13 @@ jobs:
         run: |
           ls -la
           test -f www/index.html
+          test -f assets/icon.png
 
       - name: Install dependencies & add Android platform
         run: |
           npm ci --no-audit --no-fund || npm install --no-audit --no-fund
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync android
 
       - name: Build Debug APK
